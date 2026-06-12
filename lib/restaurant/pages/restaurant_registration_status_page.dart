@@ -42,7 +42,13 @@ class RestaurantRegistrationStatusPage extends StatelessWidget {
       stream: stream,
       builder: (context, snapshot) {
         final data = snapshot.data?.data() ?? {};
-        final status = (data['registrationStatus'] ?? 'pending_review').toString();
+
+        final status = (
+          data['status'] ??
+          data['registrationStatus'] ??
+          ''
+        ).toString().toLowerCase();
+        
         final isApproved = data['isApproved'] == true;
         final isActive = data['isActive'] == true;
 

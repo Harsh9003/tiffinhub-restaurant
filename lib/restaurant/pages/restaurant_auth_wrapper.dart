@@ -72,7 +72,13 @@ class _RestaurantAccountGate extends StatelessWidget {
         final doc = docs.first;
         final data = doc.data();
 
-        final status = (data['registrationStatus'] ?? '').toString();
+        final status = (
+          data['status'] ??
+          data['registrationStatus'] ??
+          ''
+        ).toString().toLowerCase();
+
+
         final isApproved = data['isApproved'] == true;
         final isActive = data['isActive'] == true;
 
