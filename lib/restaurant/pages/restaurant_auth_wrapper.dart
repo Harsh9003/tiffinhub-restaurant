@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:google_sign_in/google_sign_in.dart';
+
 import 'restaurant_dashboard_page.dart';
 import 'restaurant_registration_page.dart';
 import 'restaurant_registration_status_page.dart';
@@ -13,12 +14,32 @@ class RestaurantAuthWrapper extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final user = FirebaseAuth.instance.currentUser;
+    return StreamBuilder<User?>(
+      stream: FirebaseAuth.instance.authStateChanges(),
+      builder: (context, authSnapshot) {
+        if (authSnapshot.connectionState == ConnectionState.waiting) {
+          return const _RestaurantLoadingScreen();
+        }
 
-    if (user == null) {
-      return const _RestaurantLoginPage();
-    }
+        final user = authSnapshot.data;
 
+        if (user == null) {
+          return const _RestaurantLoginPage();
+        }
+
+        return _RestaurantAccountGate(user: user);
+      },
+    );
+  }
+}
+
+class _RestaurantAccountGate extends StatelessWidget {
+  const _RestaurantAccountGate({required this.user});
+
+  final User user;
+
+  @override
+  Widget build(BuildContext context) {
     return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
       stream: FirebaseFirestore.instance
           .collection('restaurants')
@@ -80,28 +101,57 @@ class _RestaurantLoadingScreen extends StatelessWidget {
     );
   }
 }
-class _RestaurantLoginPage extends StatelessWidget {
+
+class _RestaurantLoginPage extends StatefulWidget {
   const _RestaurantLoginPage();
 
+  @override
+  State<_RestaurantLoginPage> createState() => _RestaurantLoginPageState();
+}
+
+class _RestaurantLoginPageState extends State<_RestaurantLoginPage> {
+  bool _isSigningIn = false;
+
   Future<void> _signIn() async {
-    final googleUser = await GoogleSignIn().signIn();
+    if (_isSigningIn) return;
 
-    if (googleUser == null) return;
+    setState(() => _isSigningIn = true);
 
-    final googleAuth = await googleUser.authentication;
+    try {
+      await GoogleSignIn().signOut();
 
-    final credential = GoogleAuthProvider.credential(
-      accessToken: googleAuth.accessToken,
-      idToken: googleAuth.idToken,
-    );
+      final googleUser = await GoogleSignIn().signIn();
 
-    await FirebaseAuth.instance.signInWithCredential(credential);
+      if (googleUser == null) {
+        if (mounted) {
+          setState(() => _isSigningIn = false);
+        }
+        return;
+      }
+
+      final googleAuth = await googleUser.authentication;
+
+      final credential = GoogleAuthProvider.credential(
+        accessToken: googleAuth.accessToken,
+        idToken: googleAuth.idToken,
+      );
+
+      await FirebaseAuth.instance.signInWithCredential(credential);
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Google sign-in failed: $e')),
+      );
+
+      setState(() => _isSigningIn = false);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFFFFBF7),
+      backgroundColor: RestaurantAuthWrapper._bg,
       body: Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
@@ -129,9 +179,16 @@ class _RestaurantLoginPage extends StatelessWidget {
               const SizedBox(height: 32),
               SizedBox(
                 width: double.infinity,
+                height: 48,
                 child: ElevatedButton(
-                  onPressed: _signIn,
-                  child: const Text('Continue with Google'),
+                  onPressed: _isSigningIn ? null : _signIn,
+                  child: _isSigningIn
+                      ? const SizedBox(
+                          height: 22,
+                          width: 22,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Text('Continue with Google'),
                 ),
               ),
             ],
@@ -141,6 +198,7 @@ class _RestaurantLoginPage extends StatelessWidget {
     );
   }
 }
+
 class _RestaurantErrorScreen extends StatelessWidget {
   final String message;
   final VoidCallback onRetry;
@@ -161,7 +219,11 @@ class _RestaurantErrorScreen extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.error_outline_rounded, color: Color(0xFFEF4444), size: 42),
+                const Icon(
+                  Icons.error_outline_rounded,
+                  color: Color(0xFFEF4444),
+                  size: 42,
+                ),
                 const SizedBox(height: 12),
                 Text(
                   message,

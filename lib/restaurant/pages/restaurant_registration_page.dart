@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'restaurant_registration_status_page.dart';
 import '../services/restaurant_service.dart';
+import '../widgets/restaurant_profile_sheet.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 
 class RestaurantRegistrationPage extends StatefulWidget {
   const RestaurantRegistrationPage({super.key});
@@ -148,13 +150,41 @@ class _RestaurantRegistrationPageState extends State<RestaurantRegistrationPage>
 
   @override
   Widget build(BuildContext context) {
+    final user = FirebaseAuth.instance.currentUser;
     return Scaffold(
       backgroundColor: _bg,
       appBar: AppBar(
-        backgroundColor: _bg,
+        title: const Text("Restaurant Registration"),
         elevation: 0,
-        foregroundColor: _text,
-        title: const Text('Restaurant Registration', style: TextStyle(fontWeight: FontWeight.w900)),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 12),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(30),
+              onTap: () async {
+                showModalBottomSheet(
+                  context: context,
+                  isScrollControlled: true,
+                  shape: const RoundedRectangleBorder(
+                    borderRadius: BorderRadius.vertical(
+                      top: Radius.circular(24),
+                    ),
+                  ),
+                  builder: (_) => const RestaurantProfileSheet(),
+                );
+              },
+              child: CircleAvatar(
+                radius: 20,
+                backgroundImage: (user?.photoURL != null && user!.photoURL!.isNotEmpty)
+                    ? NetworkImage(user.photoURL!)
+                    : null,
+                child: (user?.photoURL == null || user!.photoURL!.isEmpty)
+                    ? const Icon(Icons.person)
+                    : null,
+              ),
+            ),
+          ),
+        ],
       ),
       bottomNavigationBar: SafeArea(
         child: Padding(

@@ -1,5 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import '../widgets/restaurant_profile_sheet.dart';
 
 import 'restaurant_auth_wrapper.dart';
 import 'restaurant_dashboard_page.dart';
@@ -190,10 +192,7 @@ class _TopBar extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(6, 4, 18, 4),
       child: Row(
         children: [
-          IconButton(
-            onPressed: onBack,
-            icon: const Icon(Icons.arrow_back_rounded),
-          ),
+          const SizedBox(width:48),
           Expanded(
             child: Text(
               title,
@@ -205,7 +204,12 @@ class _TopBar extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(width: 48),
+          GestureDetector(
+            onTap: () {
+              showModalBottomSheet(context: context,isScrollControlled:true,builder: (_)=> const RestaurantProfileSheet());
+            },
+            child: CircleAvatar(radius:18,backgroundImage: FirebaseAuth.instance.currentUser?.photoURL!=null?NetworkImage(FirebaseAuth.instance.currentUser!.photoURL!):null,child: FirebaseAuth.instance.currentUser?.photoURL==null?const Icon(Icons.person,size:18):null),
+          ),
         ],
       ),
     );
@@ -356,10 +360,14 @@ class _DetailRow extends StatelessWidget {
 class _ReviewTimeline extends StatelessWidget {
   final String status;
   final bool isApproved;
+  final String rejectionReason;
+  final dynamic reapplyInfo;
 
   const _ReviewTimeline({
     required this.status,
     required this.isApproved,
+    this.rejectionReason='',
+    this.reapplyInfo,
   });
 
   @override
